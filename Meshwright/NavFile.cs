@@ -29,6 +29,69 @@ namespace Meshwright
         public uint SubVersion { get; set; }
         public uint BspSize { get; set; }
         public bool IsAnalyzed { get; set; }
+
+        /// <summary>
+        /// <see cref="ShapeHash"/> as it was when the mesh was last analysed: when it was read, if the
+        /// file said it was analysed, or when <see cref="MarkAnalysed"/> was called. Null when nothing
+        /// here knows - a mesh built in memory with <see cref="IsAnalyzed"/> set by hand - and then the
+        /// flag is taken at its word.
+        /// </summary>
+        private ulong? analysedShape;
+
+        /// <summary>
+        /// Whether the analysis the mesh claims still describes it.
+        ///
+        /// The analysed flag tells the engine visibility, cover and encounters have been worked out for
+        /// these areas, and that there is nothing left for nav_analyze to do. A run that changes the
+        /// areas or their links without recomputing visibility used to write the flag back as it read
+        /// it: generate -generateareas -scratch -novisibility over an analysed mesh wrote a brand new
+        /// mesh, with no visibility in it at all, marked analysed. False when the areas, their corners
+        /// or their connections are not what they were when it was analysed.
+        /// </summary>
+        public bool AnalysisCurrent => !IsAnalyzed || analysedShape is not { } shape || shape == ShapeHash();
+
+        /// <summary>Marks the mesh analysed as it now stands. Call after recomputing visibility.</summary>
+        public void MarkAnalysed()
+        {
+            IsAnalyzed = true;
+            analysedShape = ShapeHash();
+        }
+
+        /// <summary>
+        /// A hash of what an analysis depends on: every area's id, corners and connections, in order.
+        /// Only ever compared within one process, so it need not be stable between runs.
+        /// </summary>
+        internal ulong ShapeHash()
+        {
+            ulong h = 14695981039346656037UL;
+
+            void Mix(uint v)
+            {
+                h ^= v;
+                h *= 1099511628211UL;
+            }
+
+            void MixF(float v) => Mix((uint)BitConverter.SingleToInt32Bits(v));
+
+            Mix((uint)Areas.Count);
+
+            foreach (var area in Areas)
+            {
+                Mix(area.Id);
+                for (int i = 0; i < 3; i++) MixF(area.NwCorner[i]);
+                for (int i = 0; i < 3; i++) MixF(area.SeCorner[i]);
+                MixF(area.NeZ);
+                MixF(area.SwZ);
+
+                foreach (var list in area.Connections)
+                {
+                    Mix((uint)list.Count);
+                    foreach (uint id in list) Mix(id);
+                }
+            }
+
+            return h;
+        }
         public bool HasUnnamedAreas { get; set; }
 
         public List<string> Places { get; } = [];
@@ -79,6 +142,7 @@ namespace Meshwright
             SubVersion = other.SubVersion;
             BspSize = other.BspSize;
             IsAnalyzed = other.IsAnalyzed;
+            analysedShape = other.analysedShape;
             HasUnnamedAreas = other.HasUnnamedAreas;
             TrailingData = other.TrailingData;
 
@@ -200,6 +264,9 @@ namespace Meshwright
             long remaining = r.BaseStream.Length - r.BaseStream.Position;
             nav.TrailingData = remaining > 0 ? r.ReadBytes((int)Math.Min(remaining, int.MaxValue)) : [];
 
+            if (nav.IsAnalyzed)
+                nav.analysedShape = nav.ShapeHash();
+
             return nav;
         }
 
@@ -214,7 +281,7 @@ namespace Meshwright
             w.Write(BspSize);
 
             if (Version >= 14)
-                w.Write((byte)(IsAnalyzed ? 1 : 0));
+                w.Write((byte)(IsAnalyzed && AnalysisCurrent ? 1 : 0));
 
             w.Write((ushort)Places.Count);
             foreach (var place in Places)

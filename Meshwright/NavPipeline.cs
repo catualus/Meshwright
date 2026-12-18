@@ -547,6 +547,15 @@ namespace Meshwright
 
             result.Integrity = NavIntegrity.Prune(nav);
 
+            // After the integrity sweep, which can drop links too. A mesh this run changed without
+            // tracing visibility again is not analysed any more, whatever the file it came from said.
+            if (nav.IsAnalyzed && !nav.AnalysisCurrent)
+            {
+                nav.IsAnalyzed = false;
+                log("Visibility: the mesh changed and visibility was not traced again, so it is no longer " +
+                    "marked analysed. Run with visibility, or nav_analyze in game, to analyse it.");
+            }
+
             if (result.Integrity.Total > 0)
             {
                 log($"Pruned {result.Integrity.Total:N0} references that pointed nowhere: " +
@@ -948,7 +957,7 @@ namespace Meshwright
                 }
             }
 
-            nav.IsAnalyzed = true;
+            nav.MarkAnalysed();
         }
     }
 }

@@ -1357,8 +1357,8 @@ namespace Meshwright
                 }
             }
 
-            nav.IsAnalyzed = true;
             NavIntegrity.PruneAndReport(nav);
+            nav.MarkAnalysed();
             nav.Save(outPath);
 
             var written = new FileInfo(outPath);
