@@ -316,6 +316,7 @@ namespace Meshwright
                 SwZ = area.SwZ,
                 EarliestOccupyTime = (float[])area.EarliestOccupyTime.Clone(),
                 LightIntensity = (float[])area.LightIntensity.Clone(),
+                CustomData = (byte[])area.CustomData.Clone(),
             };
 
             if (alongX)

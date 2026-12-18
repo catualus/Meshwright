@@ -106,6 +106,23 @@ namespace Meshwright
         public byte[] TrailingData { get; set; } = [];
 
         /// <summary>
+        /// Bytes a game appends to every area record after the engine's own fields, through its area
+        /// class's own Save. Zero for the stock format. Team Fortress 2's meshes, at sub-version 2, carry
+        /// four: the TF attribute flags (spawn rooms, control points, blue and red setup gates and the
+        /// rest), which is why Valve's shipped TF2 meshes would not load here at all.
+        ///
+        /// Nothing in the header says how long the record is, so <see cref="Read"/> works it out: a file
+        /// that names a sub-version is tried with no extra bytes first and then with four, and the one
+        /// that accounts for the whole file is kept. Each area's bytes are held in
+        /// <see cref="NavArea.CustomData"/> and written back unchanged; an area made here gets zeros,
+        /// which is "no game attributes".
+        /// </summary>
+        public int AreaCustomBytes { get; set; }
+
+        /// <summary>Per-area custom record lengths tried, in order, when a file names a sub-version.</summary>
+        private static readonly int[] CustomByteCandidates = [0, 4];
+
+        /// <summary>
         /// Whether this file's version has anywhere to put area-to-area visibility.
         ///
         /// A mesh is written back at the version it was read at, so an engine that only reads that
@@ -145,6 +162,7 @@ namespace Meshwright
             analysedShape = other.analysedShape;
             HasUnnamedAreas = other.HasUnnamedAreas;
             TrailingData = other.TrailingData;
+            AreaCustomBytes = other.AreaCustomBytes;
 
             Places.Clear();
             Places.AddRange(other.Places);
@@ -208,9 +226,61 @@ namespace Meshwright
             return (int)count;
         }
 
+        /// <summary>
+        /// Reads a mesh, working out how many bytes the game appends to each area (see
+        /// <see cref="AreaCustomBytes"/>). A stock file, sub-version 0, is read exactly as it always was.
+        /// One that names a sub-version is read with each candidate length in turn and the first that
+        /// leaves nothing over after the ladders is kept; failing that, the first that reads at all, so a
+        /// file that did load before this still loads the same way.
+        /// </summary>
         public static NavFile Read(BinaryReader r)
         {
-            var nav = new NavFile();
+            long start = r.BaseStream.Position;
+
+            if (!NamesSubVersion(r, start))
+            {
+                r.BaseStream.Position = start;
+                return Read(r, 0);
+            }
+
+            NavFile? fallback = null;
+            Exception? firstError = null;
+
+            foreach (int extra in CustomByteCandidates)
+            {
+                r.BaseStream.Position = start;
+
+                try
+                {
+                    var nav = Read(r, extra);
+                    if (nav.TrailingData.Length == 0)
+                        return nav;
+
+                    fallback ??= nav;
+                }
+                catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
+                {
+                    firstError ??= e;
+                }
+            }
+
+            return fallback ?? throw firstError!;
+        }
+
+        /// <summary>Whether the header at <paramref name="start"/> names a sub-version other than 0.</summary>
+        private static bool NamesSubVersion(BinaryReader r, long start)
+        {
+            if (r.BaseStream.Length - start < 12)
+                return false;
+
+            r.BaseStream.Position = start + 4;
+            uint version = r.ReadUInt32();
+            return version >= 10 && r.ReadUInt32() != 0;
+        }
+
+        private static NavFile Read(BinaryReader r, int customBytes)
+        {
+            var nav = new NavFile { AreaCustomBytes = customBytes };
 
             uint magic = r.ReadUInt32();
             if (magic != Magic)
@@ -251,7 +321,19 @@ namespace Meshwright
             nav.Areas.Capacity = areaCount;
 
             for (int i = 0; i < areaCount; i++)
-                nav.Areas.Add(NavArea.Read(r, nav.Version));
+            {
+                var area = NavArea.Read(r, nav.Version);
+
+                if (customBytes > 0)
+                {
+                    area.CustomData = r.ReadBytes(customBytes);
+
+                    if (area.CustomData.Length != customBytes)
+                        throw new EndOfStreamException("Nav file ends inside an area's custom data.");
+                }
+
+                nav.Areas.Add(area);
+            }
 
             int ladderCount = Counted(r, r.ReadUInt32(), NavLadder.SizeOf, "ladders");
             nav.Ladders.Capacity = ladderCount;
@@ -297,7 +379,23 @@ namespace Meshwright
 
             w.Write((uint)Areas.Count);
             foreach (var area in Areas)
+            {
                 area.Write(w, Version);
+
+                if (AreaCustomBytes > 0)
+                {
+                    // An area made here has none of its own: zeros, which is "no game attributes".
+                    var custom = area.CustomData;
+                    if (custom.Length == AreaCustomBytes)
+                        w.Write(custom);
+                    else
+                    {
+                        var padded = new byte[AreaCustomBytes];
+                        Array.Copy(custom, padded, Math.Min(custom.Length, AreaCustomBytes));
+                        w.Write(padded);
+                    }
+                }
+            }
 
             w.Write((uint)Ladders.Count);
             foreach (var ladder in Ladders)
@@ -338,6 +436,12 @@ namespace Meshwright
 
         public List<VisibleArea> VisibleAreas { get; } = [];
         public uint InheritVisibilityFrom { get; set; }
+
+        /// <summary>
+        /// The bytes the game appended to this area's record - TF2's attribute flags - kept verbatim.
+        /// Empty for the stock format and for an area made here. See <see cref="NavFile.AreaCustomBytes"/>.
+        /// </summary>
+        public byte[] CustomData { get; set; } = [];
 
         private static List<uint>[] CreateLists(int count)
         {

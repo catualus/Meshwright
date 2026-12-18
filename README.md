@@ -154,7 +154,8 @@ meshwright verify map.nav
 ```
 
 `info` summarises a mesh and confirms every id in it resolves. `verify` reads and rewrites it, then
-diffs byte for byte.
+diffs byte for byte. Valve's own TF2 meshes, which add four bytes of TF attributes to every area, read
+and write back exactly, and finishing one keeps those attributes on every area it had.
 
 ---
 

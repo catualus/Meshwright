@@ -178,6 +178,7 @@ namespace Meshwright
                 Id = nextId++,
                 AttributeFlags = source.AttributeFlags,
                 PlaceIndex = source.PlaceIndex,
+                CustomData = (byte[])source.CustomData.Clone(),
             };
 
             area.NwCorner[0] = x0; area.NwCorner[1] = y0; area.NwCorner[2] = nw;
