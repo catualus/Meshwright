@@ -60,6 +60,7 @@ namespace Meshwright
                     "compare-areas" => CompareAreas(args),
                     "normals" => Normals(args),
                     "shape" => Shape(args),
+                    "blocked" => Blocked(args),
                     "fit" => Fit(args),
                     "floors" => Floors(args),
                     "spots" => Spots(args),
@@ -392,6 +393,7 @@ namespace Meshwright
             Console.WriteLine("                            counting those as misses understates coverage badly");
             Console.WriteLine("  meshwright shape            <file.bsp> <file.nav>          Area shape + solid overlap");
             Console.WriteLine("  meshwright fit              <file.bsp> <file.nav>          Areas floating above ground or over air");
+            Console.WriteLine("  meshwright blocked          <file.bsp> <file.nav> [-ids]   Areas the engine will mark BLOCKED on load");
             Console.WriteLine("  meshwright fix-connections  <file.nav> [-o out.nav]        Redundant-shortcut count");
             Console.WriteLine("  meshwright reach            <file.bsp> x y z [-radius u]   Explain a coverage miss");
         }
@@ -3631,6 +3633,42 @@ namespace Meshwright
                 for (int i = 0; i < floatingAt.Count && i / stride < wanted; i += stride)
                     Console.WriteLine($"{floatingAt[i].X:F0} {floatingAt[i].Y:F0} {floatingAt[i].Z:F0}");
             }
+
+            return 0;
+        }
+
+        /// <summary>
+        /// Which areas the engine will mark blocked when it loads this mesh - see
+        /// <see cref="BlockedAreas"/>. <c>-ids</c> prints every one rather than a sample.
+        /// </summary>
+        private static int Blocked(string[] args)
+        {
+            if (args.Length < 3)
+                throw new ArgumentException("expected: blocked <file.bsp> <file.nav> [-ids]");
+
+            var (_, vis) = LoadBsp(args[1]);
+            var nav = NavFile.Load(args[2]);
+            bool all = args.Contains("-ids", StringComparer.OrdinalIgnoreCase);
+
+            var blocked = BlockedAreas.Find(vis, nav);
+            int total = Math.Max(1, nav.Areas.Count);
+
+            Console.WriteLine($"areas     {nav.Areas.Count:N0}");
+            Console.WriteLine($"blocked   {blocked.Count:N0}  ({100.0 * blocked.Count / total:F1}%)");
+
+            const int Sample = 12;
+
+            foreach (var area in all ? blocked : blocked.Take(Sample))
+            {
+                var b = NavGeometry.GetBounds(area);
+                var c = BlockedAreas.Centre(area);
+                Console.WriteLine(FormattableString.Invariant(
+                    $"  area {area.Id}  {b.Width:F0} x {b.Depth:F0}  at {c.X:F0} {c.Y:F0} {c.Z:F0}  ") +
+                    (PocketRemover.HasRoom(vis, area) ? "a body fits" : "no body fits"));
+            }
+
+            if (!all && blocked.Count > Sample)
+                Console.WriteLine($"  ... and {blocked.Count - Sample:N0} more (-ids lists them all)");
 
             return 0;
         }
