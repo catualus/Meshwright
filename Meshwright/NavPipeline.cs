@@ -430,6 +430,14 @@ namespace Meshwright
                             : ""));
                 }
 
+                if (trimmed.Unblocked is { Blocked: > 0 } unblocked)
+                {
+                    log($"Blocked: {unblocked.Blocked:N0} areas the engine would mark blocked on load - " +
+                        $"{unblocked.Pulled:N0} edges pulled back, {unblocked.Split:N0} areas split" +
+                        (unblocked.Removed > 0 ? $", {unblocked.Removed:N0} no body fits in removed" : "") +
+                        (unblocked.Left > 0 ? $", {unblocked.Left:N0} left blocked" : ""));
+                }
+
                 // Straight after the clip, and only for what it moved. The pairs it reshaped were tested
                 // on their old shapes; this tests them again on the new ones, adding links and never
                 // removing them. Before the corner patcher and the shortcut fixup, so both see these like

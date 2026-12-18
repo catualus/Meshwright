@@ -121,7 +121,11 @@ namespace Meshwright
             uint firstGeneratedId, NavProgress? progress = null)
         {
             progress?.Enter(NavPipeline.PhaseClipping);
-            return AreaClipper.Clip(nav, vis, StepSize, progress, firstGeneratedId);
+            var clipped = AreaClipper.Clip(nav, vis, StepSize, progress, firstGeneratedId);
+
+            // Straight after, so the areas it moves and makes are relinked with the clip's own.
+            clipped.Unblocked = BlockedAreas.Unblock(nav, vis, firstGeneratedId, clipped);
+            return clipped;
         }
 
         public static Result Generate(NavFile nav, BspVisibility vis, BspFile bsp, NavFile? reference = null,

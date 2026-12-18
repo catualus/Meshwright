@@ -60,6 +60,7 @@ Meshwright addresses all five.
 | Visibility (`nav_analyze`) | Yes, in game | Yes, offline |
 | Hiding spots | Yes | Yes |
 | Sniper spots and encounters | Only with `nav_quicksave 0` | Always |
+| Areas blocked on load | Left in the mesh | Reshaped before writing |
 | Diagnostics | No | Yes |
 
 ---
@@ -227,6 +228,7 @@ unhappy with.
 |---|---|
 | `meshwright fit <bsp> <nav>` | Which areas float above the ground or hang over air, and by how much |
 | `meshwright shape <bsp> <nav>` | Which areas have grown into walls |
+| `meshwright blocked <bsp> <nav>` | Which areas the engine will mark BLOCKED when it loads the mesh |
 | `meshwright reachable <bsp> <nav>` | What a bot can walk to from a spawn, and what is stranded where |
 | `meshwright compare-areas <ref.nav> <nav>` | How much of a known-good mesh this one covers |
 | `meshwright compare-areas ... -reachable <bsp>` | The same, counting only reference ground a player can actually walk to |
@@ -756,6 +758,25 @@ nothing could leave once it had fallen in. Without them pl_upward has 2,965 area
 connected piece instead of 66%, with the same routes and coverage. Hurts that start disabled, are
 filtered to one team, ride a moving entity or deal under 100 damage a second are left alone, as
 Valve's meshes leave them.
+
+No generated area is blocked when the map loads. The engine puts a thin box at the middle of every
+area, half a standing body up, each time a map loads, and marks the area BLOCKED - the blue squares in
+`nav_edit` - when that box starts inside something solid; the pathfinder then routes round it. It is
+not stored in the `.nav`, so the only cure is a shape whose middle is clear, and neither generator
+looked: loaded in Garry's Mod, 10 of the 2,271 areas in the engine's own gm_construct mesh are blocked,
+and 430 of the 16,922 generated here for rp_downtown_tits_v25 were, with 187 more cut off behind them.
+Every one had a clear line straight up through its middle; what the box met was beside it, a prop on
+137 and a brush on the rest. The same test is now run after the clip, and it agrees with the game on
+all 430 and on gm_construct's 9. A blocked area has the nearest edge pulled back off the obstacle, or,
+where that would give up open floor, is cut in two through its middle and each half pulled back; one
+no shape clears and no crouching body fits in is removed. In game the two meshes now have none blocked,
+and the ground a walker can reach from the spawn on rp_downtown_tits_v25 without entering a blocked
+area rises by 1.2%. Across the twelve maps 1,499 areas were blocked, 1 to 7% of each TF2 mesh, and
+none is now; 776 are split and 118 removed, each mesh covers 99.5% or more of the areas it had before,
+and three maps have one or two more areas no spawn reaches. Routes scored against Valve's eight TF2
+meshes and the engine's gm_construct mesh, 2,000 pairs a map, are the same pair for pair before and
+after. The pass and the extra relinking add about 2.6 seconds on rp_downtown_tits_v25.
+`meshwright blocked` reports it for any mesh.
 
 Finishing an existing mesh (`-generateareas` without `-scratch`) lines the new areas up with the old
 ones, so the seams connect. Run over Valve's own meshes, which then only need their gaps filled, the
