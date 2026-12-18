@@ -212,7 +212,7 @@ namespace Meshwright
             (float x, float y, float z) otherEdge, (float x, float y, float z) ourEdge,
             (float x, float y, float z) far, uint id)
         {
-            var patch = new NavArea { Id = id, AttributeFlags = source.AttributeFlags, PlaceIndex = source.PlaceIndex };
+            var patch = new NavArea { Id = id, AttributeFlags = source.AttributeFlags, PlaceIndex = source.PlaceIndex, CustomData = (byte[])source.CustomData.Clone() };
 
             // The four world points are placed into NW/NE/SE/SW purely by which quadrant they fall in
             // relative to the shared corner - the patch is tiny and axis-aligned, so min/max sorting is
