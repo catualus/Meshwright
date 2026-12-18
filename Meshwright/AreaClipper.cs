@@ -77,7 +77,7 @@ namespace Meshwright
         /// ground moved by 0.2 points while the footprint sitting inside solid rose from 0.28% to 0.36%,
         /// which is not a trade worth taking.
         /// </summary>
-        private const float MinimumUsableWidth = NavConstants.HalfHumanWidth;
+        internal const float MinimumUsableWidth = NavConstants.HalfHumanWidth;
 
         public sealed class Result
         {
@@ -100,6 +100,9 @@ namespace Meshwright
             /// which needs to know where each crossing was.
             /// </summary>
             public readonly Dictionary<uint, NavGeometry.Bounds> Before = [];
+
+            /// <summary>What <see cref="BlockedAreas.Unblock"/> did afterwards, when the caller ran it.</summary>
+            public BlockedAreas.Result? Unblocked;
         }
 
         /// <param name="firstGeneratedId">
@@ -236,13 +239,13 @@ namespace Meshwright
             return moved;
         }
 
-        private readonly record struct Shape(float NwX, float NwY, float NwZ, float SeX, float SeY, float SeZ,
+        internal readonly record struct Shape(float NwX, float NwY, float NwZ, float SeX, float SeY, float SeZ,
             float NeZ, float SwZ);
 
-        private static Shape Snapshot(NavArea a) => new(a.NwCorner[0], a.NwCorner[1], a.NwCorner[2],
+        internal static Shape Snapshot(NavArea a) => new(a.NwCorner[0], a.NwCorner[1], a.NwCorner[2],
             a.SeCorner[0], a.SeCorner[1], a.SeCorner[2], a.NeZ, a.SwZ);
 
-        private static void Restore(NavArea a, Shape s)
+        internal static void Restore(NavArea a, Shape s)
         {
             (a.NwCorner[0], a.NwCorner[1], a.NwCorner[2]) = (s.NwX, s.NwY, s.NwZ);
             (a.SeCorner[0], a.SeCorner[1], a.SeCorner[2]) = (s.SeX, s.SeY, s.SeZ);
@@ -1040,7 +1043,7 @@ namespace Meshwright
         /// across - a shortened area on a slope would otherwise claim the height of ground it no
         /// longer covers.
         /// </summary>
-        private static void SetMaxX(NavArea area, float x)
+        internal static void SetMaxX(NavArea area, float x)
         {
             bool seIsMax = area.SeCorner[0] >= area.NwCorner[0];
 
@@ -1061,7 +1064,7 @@ namespace Meshwright
             }
         }
 
-        private static void SetMinX(NavArea area, float x)
+        internal static void SetMinX(NavArea area, float x)
         {
             bool seIsMax = area.SeCorner[0] >= area.NwCorner[0];
 
@@ -1082,7 +1085,7 @@ namespace Meshwright
             }
         }
 
-        private static void SetMinY(NavArea area, float y)
+        internal static void SetMinY(NavArea area, float y)
         {
             bool seIsMax = area.SeCorner[1] >= area.NwCorner[1];
 
@@ -1103,7 +1106,7 @@ namespace Meshwright
             }
         }
 
-        private static void SetMaxY(NavArea area, float y)
+        internal static void SetMaxY(NavArea area, float y)
         {
             bool seIsMax = area.SeCorner[1] >= area.NwCorner[1];
 
